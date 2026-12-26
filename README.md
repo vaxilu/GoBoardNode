@@ -40,15 +40,35 @@
 
 ## 安装
 
-编译需要 Go 1.27：
+需要使用 systemd 的 Linux，amd64 或 arm64。以 root 用户运行，安装后自动对接并启动：
 
 ```bash
-go build -trimpath -ldflags "-s -w" -o goboard-node .
+bash <(curl -fLs https://raw.githubusercontent.com/vaxilu/GoBoardNode/main/install.sh) \
+  type=xboard \
+  webapi_url=https://xboard.example.com/ \
+  webapi_key='<对接密钥>' \
+  nodes='vless:1,2,3;trojan:2,3,4' \
+  cert_file=/path/to/fullchain.pem \
+  key_file=/path/to/privkey.pem
 ```
 
-把程序放到 `/usr/local/goboard-node/`，`goboard-node.service` 放到 `/etc/systemd/system/`。
+参数与[配置](#配置)中的同名配置项相同，没有使用 TLS 的节点时不需要 `cert_file` 和 `key_file`。
 
-规则中用到 `geosite:` 或 `geoip:` 时，还需要把 [geosite.dat 与 geoip.dat](https://github.com/Loyalsoldier/v2ray-rules-dat/releases) 放到程序所在的目录，缺少时用到它们的节点无法启动。
+- 再次运行时，`webapi_url` 与已有的面板相同则替换该面板的全部配置，不同则增加一个面板。修改前的配置保存为 `config.toml.bak`。
+- 不带参数运行时，保留配置文件，只更新程序和规则文件。
+- 每次运行都会更新到最新版本，并重新启动全部节点。
+
+程序和规则文件 [geosite.dat 与 geoip.dat](https://github.com/Loyalsoldier/v2ray-rules-dat) 安装在 `/usr/local/goboard-node/`。
+
+### 从源码编译
+
+需要 Go 1.27：
+
+```bash
+CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o goboard-node .
+```
+
+把程序放到 `/usr/local/goboard-node/`，`goboard-node.service` 放到 `/etc/systemd/system/`。规则中用到 `geosite:` 或 `geoip:` 时，还需要把上述规则文件放到程序所在的目录，缺少时用到它们的节点无法启动。填写配置文件后用 `systemctl enable --now goboard-node` 启动。
 
 ## 配置
 
@@ -81,14 +101,13 @@ nodes = "shadowsocks:1"
 - 同一台服务器上的节点要在面板中设置不同的监听端口。
 - Xboard 与 v2board 节点中直接填写了证书内容时，可以不设置证书文件；两者都有时使用证书文件。
 
-启动：
+修改配置文件后，用 `systemctl restart goboard-node` 生效，全部节点会重新启动。`goboard-node -check` 可以检查配置文件并列出其中的节点。
+
+查看日志：
 
 ```bash
-systemctl enable --now goboard-node
 journalctl -u goboard-node -f
 ```
-
-修改配置文件后，用 `systemctl restart goboard-node` 生效，全部节点会重新启动。
 
 证书文件更新后，一小时内自动生效。
 

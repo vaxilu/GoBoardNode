@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"flag"
+	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -19,9 +20,18 @@ import (
 	"goboard-node/internal/xray"
 )
 
+// 发布时由 -ldflags 设置
+var version = "dev"
+
 func main() {
 	path := flag.String("config", "/etc/goboard-node/config.toml", "配置文件的路径")
+	check := flag.Bool("check", false, "只检查配置文件，每行输出一个节点")
+	showVersion := flag.Bool("version", false, "显示版本")
 	flag.Parse()
+	if *showVersion {
+		fmt.Println(version)
+		return
+	}
 	configs, err := config.Load(*path)
 	if err != nil {
 		slog.Error("配置不正确", "err", err)
@@ -36,6 +46,12 @@ func main() {
 			os.Exit(1)
 		}
 		nodes = append(nodes, node.New(p, xray.Certificate(c.Cert), log))
+	}
+	if *check {
+		for _, c := range configs {
+			fmt.Printf("%s:%d %s\n", c.ServerType, c.ID, c.URL)
+		}
+		return
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
