@@ -3,6 +3,7 @@ module goboard-node
 go 1.27.1
 
 require (
+	github.com/BurntSushi/toml v1.6.0
 	github.com/shirou/gopsutil/v4 v4.26.11
 	// 停留在 v26.9.8 之前：之后的 REALITY 拒绝不带 X25519MLKEM768 的客户端，mihomo 默认不带
 	github.com/xtls/xray-core v1.260327.1-0.20260908033125-3e2f040cd80b

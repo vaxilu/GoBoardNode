@@ -1,28 +1,42 @@
 # GoBoardNode
 
-[GoBoard](https://github.com/vaxilu/GoBoard) 面板的开源节点程序，代理部分使用 [xray-core](https://github.com/XTLS/Xray-core)。
+对接多种面板的开源节点程序，代理部分使用 [xray-core](https://github.com/XTLS/Xray-core)。
 
-从面板拉取节点配置和用户，上报流量、在线 IP、拦截记录和服务器负载，并执行用户限速、设备数限制、节点限速，以及拦截和直连规则。用户或规则变化后自动生效，用户失效时立即断开其连接。
+从面板拉取节点配置和用户，上报流量和在线 IP，并执行用户限速、设备数限制，以及拦截和直连规则。用户或规则变化后自动生效，用户失效时立即断开其连接。
+
+## 支持的面板
+
+| 面板 | `type` | 说明 |
+|---|---|---|
+| [GoBoard](https://github.com/vaxilu/GoBoard) | `goboard` | 另外支持节点限速、拦截记录、服务器负载 |
+| [Xboard](https://github.com/cedar2025/Xboard) | `xboard` | 另外支持服务器负载 |
+| [v2board](https://github.com/wyx2685/v2board) | `v2board` | wyx2685 的修改版，只支持其中 `v2node` 类型的节点 |
 
 ## 支持的协议
 
+面板提供的选项可能少于下表。
+
 | 协议 | 传输方式 | TLS |
 |---|---|---|
-| `vmess` | TCP、HTTP、WebSocket、gRPC | 无、TLS |
-| `vless` | TCP、HTTP、WebSocket、gRPC、XHTTP | 无、TLS、Reality，支持 Vision 与 Encryption |
-| `trojan` | TCP、HTTP、WebSocket、gRPC | TLS、Reality |
+| `vmess` | 见下方 | 无、TLS |
+| `vless` | 见下方 | 无、TLS、Reality，支持 Vision 与 Encryption |
+| `trojan` | 见下方 | TLS、Reality |
 | `shadowsocks` | TCP、UDP | - |
 | `hysteria`（Hysteria 2） | UDP，支持 Salamander 混淆 | TLS |
 | `socks` | TCP、UDP | 无、TLS |
+| `http` | TCP | 无、TLS |
 
-TLS 节点都支持 ECH，SOCKS5 除外。
+- `vmess`、`vless` 和 `trojan` 的传输方式：TCP、HTTP 伪装、WebSocket、HTTPUpgrade、gRPC、XHTTP、mKCP。
+- Shadowsocks 的加密方式：`aes-128-gcm`、`aes-256-gcm`、`chacha20-ietf-poly1305`、`xchacha20-ietf-poly1305`、`2022-blake3-aes-128-gcm`、`2022-blake3-aes-256-gcm`。
+- TLS 支持 ECH，密钥在面板中设置。
 
-以下功能 xray-core 没有提供，不支持：AnyTLS、Mieru、HTTP/2 传输、Shadowsocks 的 `simple-obfs` 混淆和 `aes-192-gcm`。
+以下功能 xray-core 没有提供，不支持：AnyTLS、TUIC、Mieru、Naive、Hysteria 1、HTTP/2 传输、sing-mux 多路复用，Shadowsocks 的插件与混淆、`aes-192-gcm` 和 `2022-blake3-chacha20-poly1305`。
 
 以下功能尚未实现：
 
-- 路由规则中的“代理”和“DNS”，配置中的 `routes_url` 与 `dns_config_url` 不起作用。
-- 自动申请证书，需要用 `cert_file` 与 `key_file` 指定证书文件。
+- 路由规则中的代理、指定出站和 DNS，以及 Xboard 的自定义出站与路由。节点启动时会在日志中列出被忽略的规则；GoBoard 配置中的 `routes_url` 与 `dns_config_url` 不起作用。
+- 自动申请证书和自签证书。
+- 跨节点的设备数限制，设备数在每个节点上单独计算。
 
 ## 安装
 
@@ -32,29 +46,49 @@ TLS 节点都支持 ECH，SOCKS5 除外。
 go build -trimpath -ldflags "-s -w" -o goboard-node .
 ```
 
-把程序放到 `/usr/local/goboard-node/`，`goboard-node@.service` 放到 `/etc/systemd/system/`。
+把程序放到 `/usr/local/goboard-node/`，`goboard-node.service` 放到 `/etc/systemd/system/`。
 
-规则中用到 `geosite:` 或 `geoip:` 时，还需要把 [geosite.dat 与 geoip.dat](https://github.com/Loyalsoldier/v2ray-rules-dat/releases) 放到程序所在的目录，缺少时节点无法启动。
+规则中用到 `geosite:` 或 `geoip:` 时，还需要把 [geosite.dat 与 geoip.dat](https://github.com/Loyalsoldier/v2ray-rules-dat/releases) 放到程序所在的目录，缺少时用到它们的节点无法启动。
 
 ## 配置
 
-每个节点一个配置文件 `/etc/goboard-node/<名称>.conf`，内容为面板节点详情中的“复制配置”，使用 TLS 的节点再加上证书：
+配置文件为 `/etc/goboard-node/config.toml`，可以用 `-config` 指定其他路径。一个进程运行其中的全部节点，这些节点可以属于不同的面板：
 
-```
-webapi_url=https://www.example.com/soga/
-webapi_key=<对接密钥>
-node_id=<节点 ID>
-server_type=vless
-cert_file=/path/to/fullchain.pem
-key_file=/path/to/privkey.pem
+```toml
+[[panels]]
+type = "xboard"
+webapi_url = "https://xboard.example.com/"
+webapi_key = "<对接密钥>"
+nodes = "vless:1,2,3;trojan:2,3,4"
+cert_file = "/path/to/fullchain.pem"
+key_file = "/path/to/privkey.pem"
+
+[[panels]]
+type = "goboard"
+webapi_url = "https://goboard.example.com/soga/"
+webapi_key = "<对接密钥>"
+nodes = "shadowsocks:1"
 ```
 
-程序只读取以上几项。启动：
+| 配置 | 内容 |
+|---|---|
+| `type` | 面板类型：`goboard`、`xboard`、`v2board` |
+| `webapi_url` | GoBoard 为节点详情的“复制配置”中的地址，Xboard 与 v2board 为面板的网址 |
+| `webapi_key` | 面板的对接密钥，Xboard 与 v2board 中为通讯密钥 |
+| `nodes` | 要运行的节点，格式为 `协议:节点 ID,节点 ID`，多种协议用 `;` 分隔。协议见上表，要与面板中该节点的协议一致；v2board 的 `v2node` 节点同样填写具体的协议 |
+| `cert_file`、`key_file` | 证书与私钥文件，用于该面板的全部节点，没有使用 TLS 的节点时不需要 |
+
+- 同一台服务器上的节点要在面板中设置不同的监听端口。
+- Xboard 与 v2board 节点中直接填写了证书内容时，可以不设置证书文件；两者都有时使用证书文件。
+
+启动：
 
 ```bash
-systemctl enable --now goboard-node@<名称>
-journalctl -u goboard-node@<名称> -f
+systemctl enable --now goboard-node
+journalctl -u goboard-node -f
 ```
+
+修改配置文件后，用 `systemctl restart goboard-node` 生效，全部节点会重新启动。
 
 证书文件更新后，一小时内自动生效。
 

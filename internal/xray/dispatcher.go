@@ -1,4 +1,4 @@
-package main
+package xray
 
 import (
 	"context"
@@ -7,7 +7,6 @@ import (
 
 	"github.com/xtls/xray-core/app/dispatcher"
 	"github.com/xtls/xray-core/common"
-	"github.com/xtls/xray-core/common/buf"
 	"github.com/xtls/xray-core/common/net"
 	"github.com/xtls/xray-core/common/serial"
 	"github.com/xtls/xray-core/common/session"
@@ -19,6 +18,8 @@ import (
 	"github.com/xtls/xray-core/transport"
 	"golang.org/x/time/rate"
 	"google.golang.org/protobuf/types/known/emptypb"
+
+	"goboard-node/internal/panel"
 )
 
 // Dispatcher 在 xray-core 的 dispatcher 之前检查用户、设备数和限速，这些功能 xray-core 都没有。
@@ -28,11 +29,11 @@ type Dispatcher struct {
 
 	mu     sync.Mutex
 	users  map[string]*activeUser // 键为 email
-	audits map[AuditEvent]struct{}
+	audits map[panel.AuditEvent]struct{}
 }
 
 type activeUser struct {
-	User
+	panel.User
 	email   string
 	limiter *rate.Limiter // nil 为不限
 	// removed 在用户被移除时结束，用来断开已有的连接
@@ -42,24 +43,12 @@ type activeUser struct {
 	seen    map[string]struct{} // 上次上报后出现过的 IP
 }
 
-// AuditEvent 是一次拦截，与面板的上报格式一致。
-type AuditEvent struct {
-	UserID  int64 `json:"user_id"`
-	AuditID int64 `json:"audit_id"`
-}
-
-// AliveIP 是一个用户的在线 IP，与面板的上报格式一致。
-type AliveIP struct {
-	ID  int64    `json:"id"`
-	IPs []string `json:"ips"`
-}
-
 // xray-core 按配置的 protobuf 类型查找组件，这里不需要配置，借用标准的空消息，避免为此生成代码。
 var dispatcherConfig = &emptypb.Empty{}
 
 func init() {
 	common.Must(common.RegisterConfig(dispatcherConfig, func(ctx context.Context, _ any) (any, error) {
-		d := &Dispatcher{DefaultDispatcher: new(dispatcher.DefaultDispatcher), users: map[string]*activeUser{}, audits: map[AuditEvent]struct{}{}}
+		d := &Dispatcher{DefaultDispatcher: new(dispatcher.DefaultDispatcher), users: map[string]*activeUser{}, audits: map[panel.AuditEvent]struct{}{}}
 		err := core.RequireFeatures(ctx, func(om outbound.Manager, router routing.Router, pm policy.Manager, sm stats.Manager) error {
 			return d.Init(&dispatcher.Config{}, om, router, pm, sm)
 		})
@@ -67,16 +56,7 @@ func init() {
 	}))
 }
 
-// newLimiter 的 mbps 为 0 时不限速。
-func newLimiter(mbps int) *rate.Limiter {
-	if mbps <= 0 {
-		return nil
-	}
-	const bytesPerMbps = 1_000_000 / 8
-	return rate.NewLimiter(rate.Limit(mbps*bytesPerMbps), mbps*bytesPerMbps)
-}
-
-func (d *Dispatcher) addUser(u User, email string) *activeUser {
+func (d *Dispatcher) addUser(u panel.User, email string) *activeUser {
 	a := &activeUser{User: u, email: email, limiter: newLimiter(u.SpeedLimit), conns: map[string]int{}, seen: map[string]struct{}{}}
 	a.removed, a.remove = context.WithCancel(context.Background())
 	d.mu.Lock()
@@ -183,72 +163,16 @@ func (d *Dispatcher) limits(ctx context.Context, u *activeUser, inbound *session
 	return l
 }
 
-type limits struct {
-	ctx      context.Context
-	limiters []*rate.Limiter
-}
-
-func (l limits) wrap(link *transport.Link) *transport.Link {
-	if len(l.limiters) == 0 {
-		return link
-	}
-	return &transport.Link{Reader: &limitedReader{link.Reader, l}, Writer: &limitedWriter{link.Writer, l}}
-}
-
-func (l limits) wait(n int) error {
-	for _, limiter := range l.limiters {
-		// WaitN 一次不能超过桶的容量
-		for rest := n; rest > 0; rest -= limiter.Burst() {
-			if err := limiter.WaitN(l.ctx, min(rest, limiter.Burst())); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-type limitedReader struct {
-	buf.Reader
-	limits limits
-}
-
-func (r *limitedReader) ReadMultiBuffer() (buf.MultiBuffer, error) {
-	mb, err := r.Reader.ReadMultiBuffer()
-	if waitErr := r.limits.wait(int(mb.Len())); waitErr != nil {
-		buf.ReleaseMulti(mb)
-		return nil, waitErr
-	}
-	return mb, err
-}
-
-func (r *limitedReader) Interrupt() { common.Interrupt(r.Reader) }
-
-type limitedWriter struct {
-	buf.Writer
-	limits limits
-}
-
-func (w *limitedWriter) WriteMultiBuffer(mb buf.MultiBuffer) error {
-	if err := w.limits.wait(int(mb.Len())); err != nil {
-		buf.ReleaseMulti(mb)
-		return err
-	}
-	return w.Writer.WriteMultiBuffer(mb)
-}
-
-func (w *limitedWriter) Close() error { return common.Close(w.Writer) }
-func (w *limitedWriter) Interrupt()   { common.Interrupt(w.Writer) }
-
 // takeAlive 返回上次调用后在线过的 IP。
-func (d *Dispatcher) takeAlive() []AliveIP {
+func (d *Dispatcher) takeAlive() []panel.AliveIP {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	alive := []AliveIP{}
+	alive := []panel.AliveIP{}
 	for _, u := range d.users {
 		if len(u.seen) == 0 {
 			continue
 		}
-		item := AliveIP{ID: u.ID}
+		item := panel.AliveIP{UserID: u.ID}
 		for ip := range u.seen {
 			item.IPs = append(item.IPs, ip)
 			if u.conns[ip] == 0 {
@@ -261,11 +185,11 @@ func (d *Dispatcher) takeAlive() []AliveIP {
 }
 
 // takeAudits 返回上次调用后的拦截记录，相同的只保留一条。
-func (d *Dispatcher) takeAudits() map[AuditEvent]struct{} {
+func (d *Dispatcher) takeAudits() map[panel.AuditEvent]struct{} {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	audits := d.audits
-	d.audits = map[AuditEvent]struct{}{}
+	d.audits = map[panel.AuditEvent]struct{}{}
 	return audits
 }
 
@@ -288,6 +212,6 @@ func (o *auditOutbound) Dispatch(ctx context.Context, link *transport.Link) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if u := d.users[session.InboundFromContext(ctx).User.Email]; u != nil {
-		d.audits[AuditEvent{u.ID, o.id}] = struct{}{}
+		d.audits[panel.AuditEvent{UserID: u.ID, RuleID: o.id}] = struct{}{}
 	}
 }
