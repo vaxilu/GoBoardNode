@@ -1,0 +1,14 @@
+[Unit]
+Description=GoBoard Node %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/goboard-node/%i.conf
+ExecStart=/usr/local/goboard-node/goboard-node
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=1048576
+
+[Install]
+WantedBy=multi-user.target

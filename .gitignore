@@ -1,0 +1,5 @@
+.idea
+.DS_Store
+goboard-node
+*.conf
+*.dat
