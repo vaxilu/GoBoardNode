@@ -97,11 +97,22 @@ nodes = "shadowsocks:1"
 | `webapi_key` | 面板的对接密钥，Xboard 与 v2board 中为通讯密钥 |
 | `nodes` | 要运行的节点，格式为 `协议:节点 ID,节点 ID`，多种协议用 `;` 分隔。协议见上表，要与面板中该节点的协议一致；v2board 的 `v2node` 节点同样填写具体的协议 |
 | `cert_file`、`key_file` | 证书与私钥文件，用于该面板的全部节点，没有使用 TLS 的节点时不需要 |
+| `proxy_protocol` | 设为 `true` 时，该面板的全部节点从 PROXY protocol 头中读取用户的 IP，默认为 `false`，见[用户的真实 IP](#用户的真实-ip) |
+| `force_proxy_protocol` | 设为 `true` 时，拒绝没有 PROXY protocol 头的 TCP 连接，用户只能通过中转连接，默认为 `false`。需要同时设置 `proxy_protocol = true` |
 
 - 同一台服务器上的节点要在面板中设置不同的监听端口。
 - Xboard 与 v2board 节点中直接填写了证书内容时，可以不设置证书文件；两者都有时使用证书文件。
 
 修改配置文件后，用 `systemctl restart goboard-node` 生效，全部节点会重新启动。`goboard-node -check` 可以检查配置文件并列出其中的节点。
+
+### 用户的真实 IP
+
+节点在 CDN、反向代理或中转后面时，按以下方式得到用户的 IP，用于设备数限制和在线 IP：
+
+- **CDN、反向代理**：WebSocket、gRPC 和 XHTTP 自动读取请求头 `X-Real-IP` 与 `X-Forwarded-For`，优先使用 `X-Real-IP`；HTTPUpgrade 只读取 `X-Forwarded-For`。使用 Reality 的节点不读取。v2board 节点中设置了信任的请求头时，以该设置为准。
+- **TCP 中转**：在中转程序中开启 PROXY protocol（v1 或 v2），并设置 `proxy_protocol = true`。用户仍然可以直接连接，不允许直接连接时再设置 `force_proxy_protocol = true`，面板的节点中开启的 PROXY protocol 也按该项处理。UDP 不支持，包括 Hysteria 2 和 mKCP。
+
+用户可以直接连接节点时，能够伪造这些请求头和 PROXY protocol 头，绕过设备数限制，`force_proxy_protocol` 也不能防止。需要严格限制时，在防火墙中只允许 CDN、反向代理或中转访问节点的端口。
 
 查看日志：
 

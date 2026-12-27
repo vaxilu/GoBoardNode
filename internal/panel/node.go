@@ -85,8 +85,13 @@ type Transport struct {
 	XHTTPExtra  map[string]any // 键名与 xray-core 相同
 	MKCP        MKCPSettings
 
-	AcceptProxyProtocol  bool
-	TrustedXForwardedFor []string // 请求带有其中任一请求头时，才采用 X-Forwarded-For 中的 IP
+	// AcceptProxyProtocol 用于所有使用 TCP 的协议，包括没有传输方式的 Shadowsocks
+	AcceptProxyProtocol bool
+	// ForceProxyProtocol 表示开启 AcceptProxyProtocol 后，拒绝没有该协议头的连接
+	ForceProxyProtocol bool
+	// TrustedXForwardedFor 不为空时，请求带有其中任一请求头才采用 X-Forwarded-For 中的 IP。
+	// 为空时自动采用 X-Real-IP 或 X-Forwarded-For
+	TrustedXForwardedFor []string
 }
 
 // MKCPSettings 中为 0 的项目使用 xray-core 的默认值。

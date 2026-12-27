@@ -56,6 +56,7 @@ func (b *inboundBuilder) config(users []panel.User) (*core.InboundHandlerConfig,
 	if err != nil {
 		return nil, err
 	}
+	b.wrapTransport(streamConfig)
 	proxy, err := b.proxySettings(users)
 	if err != nil {
 		return nil, err

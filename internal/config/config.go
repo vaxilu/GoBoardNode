@@ -26,6 +26,10 @@ type Node struct {
 	ID         int
 	ServerType string
 	Cert       Cert
+	// ProxyProtocol 表示连接来自中转，以 PROXY protocol 头中的地址作为客户端的 IP
+	ProxyProtocol bool
+	// ForceProxyProtocol 表示拒绝没有 PROXY protocol 头的连接
+	ForceProxyProtocol bool
 }
 
 // Cert 是证书与私钥文件，两项同时设置或同时为空。
@@ -51,6 +55,8 @@ type panel struct {
 	Key   string    `toml:"webapi_key"`
 	Nodes string    `toml:"nodes"` // 如 vless:1,2,3;trojan:2,3,4
 	Cert
+	ProxyProtocol      bool `toml:"proxy_protocol"`
+	ForceProxyProtocol bool `toml:"force_proxy_protocol"`
 }
 
 // Load 读取配置文件，返回其中全部面板的节点。
@@ -107,6 +113,9 @@ func (p *panel) nodes() ([]Node, error) {
 	if err := p.Cert.check(); err != nil {
 		return nil, err
 	}
+	if p.ForceProxyProtocol && !p.ProxyProtocol {
+		return nil, errors.New("设置 force_proxy_protocol 时，应同时设置 proxy_protocol = true")
+	}
 	var nodes []Node
 	for group := range strings.SplitSeq(p.Nodes, ";") {
 		if strings.TrimSpace(group) == "" {
@@ -119,7 +128,7 @@ func (p *panel) nodes() ([]Node, error) {
 			if err != nil || id <= 0 || serverType == "" {
 				return nil, fmt.Errorf("nodes 中的 %q 不正确，格式应为 vless:1,2,3;trojan:2,3,4", group)
 			}
-			nodes = append(nodes, Node{Panel: p.Type, URL: p.URL, Key: p.Key, ID: id, ServerType: serverType, Cert: p.Cert})
+			nodes = append(nodes, Node{Panel: p.Type, URL: p.URL, Key: p.Key, ID: id, ServerType: serverType, Cert: p.Cert, ProxyProtocol: p.ProxyProtocol, ForceProxyProtocol: p.ForceProxyProtocol})
 		}
 	}
 	if len(nodes) == 0 {

@@ -21,6 +21,9 @@ type Node struct {
 	log   *slog.Logger
 	core  *xray.Core // 还没有成功启动时为 nil
 
+	proxyProtocol      bool // 与面板的设置任一开启即可
+	forceProxyProtocol bool // 对面板开启的 PROXY protocol 同样有效
+
 	pullInterval int
 	pushInterval int
 
@@ -29,8 +32,8 @@ type Node struct {
 }
 
 // New 创建节点，日志写入 log，由调用方附加区分节点的信息。
-func New(p panel.Panel, cert xray.Certificate, log *slog.Logger) *Node {
-	return &Node{panel: p, cert: cert, log: log, traffic: map[int64]panel.Traffic{}, audits: map[panel.AuditEvent]struct{}{}}
+func New(p panel.Panel, cert xray.Certificate, proxyProtocol, forceProxyProtocol bool, log *slog.Logger) *Node {
+	return &Node{panel: p, cert: cert, proxyProtocol: proxyProtocol, forceProxyProtocol: forceProxyProtocol, log: log, traffic: map[int64]panel.Traffic{}, audits: map[panel.AuditEvent]struct{}{}}
 }
 
 const (
@@ -82,6 +85,10 @@ func (n *Node) pull(ctx context.Context) error {
 		return err
 	}
 	n.pullInterval, n.pushInterval = state.PullInterval, state.PushInterval
+	if n.proxyProtocol {
+		state.Node.Transport.AcceptProxyProtocol = true
+	}
+	state.Node.Transport.ForceProxyProtocol = n.forceProxyProtocol
 	if n.core != nil && reflect.DeepEqual(n.core.Node(), state.Node) {
 		return n.core.SetUsers(state.Users)
 	}

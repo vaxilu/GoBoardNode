@@ -89,7 +89,7 @@ func (d *Dispatcher) admit(ctx context.Context) (*activeUser, *session.Inbound, 
 	if inbound == nil || inbound.User == nil {
 		return nil, nil, errors.New("连接没有用户")
 	}
-	ip := inbound.Source.Address.String()
+	ip := inbound.Source.Address.IP().String() // Address.String 会给 IPv6 加上方括号，面板不能识别
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	u := d.users[inbound.User.Email]

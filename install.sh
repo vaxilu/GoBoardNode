@@ -24,6 +24,10 @@ Usage: install.sh [name=value ...]
   nodes       nodes to run, such as 'vless:1,2,3;trojan:2,3', quotes are required
   cert_file   certificate, only needed by nodes with TLS
   key_file    private key of the certificate
+  proxy_protocol
+              true if a relay in front of the nodes sends PROXY protocol headers, default false
+  force_proxy_protocol
+              true to reject connections without the headers, default false
 
 Example:
   install.sh type=xboard webapi_url=https://xboard.example.com/ webapi_key=KEY nodes='vless:1,2;trojan:3'
@@ -48,6 +52,11 @@ parse_params() {
             cert_file=* | key_file=*)
                 [[ $value == /* && -f $value ]] || die "$name must be the absolute path of an existing file: $value"
                 ;;
+            proxy_protocol=true | proxy_protocol=false | force_proxy_protocol=true | force_proxy_protocol=false)
+                panel+="$name = $value"$'\n'
+                continue
+                ;;
+            proxy_protocol=* | force_proxy_protocol=*) die "$name must be true or false: $value" ;;
             *)
                 echo "Unknown parameter: $param" >&2
                 usage

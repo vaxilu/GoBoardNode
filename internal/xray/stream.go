@@ -21,6 +21,13 @@ func (b *inboundBuilder) streamSettings() (map[string]any, error) {
 	default:
 		panic("未知协议：" + string(b.node.Protocol))
 	}
+	trusted := b.node.Transport.TrustedXForwardedFor
+	if b.readsRealIP() {
+		trusted = []string{forwardedFor}
+	}
+	if len(trusted) > 0 {
+		s["sockopt"] = map[string]any{"trustedXForwardedFor": trusted}
+	}
 	return s, b.security(s)
 }
 
@@ -45,9 +52,6 @@ func (b *inboundBuilder) transport(s map[string]any) {
 		b.mkcp(s)
 	default:
 		panic("未知的传输方式：" + string(t.Type))
-	}
-	if t.AcceptProxyProtocol || len(t.TrustedXForwardedFor) > 0 {
-		s["sockopt"] = map[string]any{"acceptProxyProtocol": t.AcceptProxyProtocol, "trustedXForwardedFor": t.TrustedXForwardedFor}
 	}
 }
 

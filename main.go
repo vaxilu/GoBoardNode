@@ -45,7 +45,7 @@ func main() {
 			log.Error("配置不正确", "err", err)
 			os.Exit(1)
 		}
-		nodes = append(nodes, node.New(p, xray.Certificate(c.Cert), log))
+		nodes = append(nodes, node.New(p, xray.Certificate(c.Cert), c.ProxyProtocol, c.ForceProxyProtocol, log))
 	}
 	if *check {
 		for _, c := range configs {
