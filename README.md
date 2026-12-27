@@ -85,7 +85,7 @@ key_file = "/path/to/privkey.pem"
 
 [[panels]]
 type = "goboard"
-webapi_url = "https://goboard.example.com/soga/"
+webapi_url = "https://goboard.example.com/node/"
 webapi_key = "<对接密钥>"
 nodes = "shadowsocks:1"
 ```
