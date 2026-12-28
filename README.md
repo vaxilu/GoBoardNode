@@ -2,13 +2,13 @@
 
 对接多种面板的开源节点程序，代理部分使用 [xray-core](https://github.com/XTLS/Xray-core)。
 
-从面板拉取节点配置和用户，上报流量和在线 IP，并执行用户限速、设备数限制，以及拦截和直连规则。用户或规则变化后自动生效，用户失效时立即断开其连接。
+从面板拉取节点配置和用户，上报流量和在线 IP，并执行用户限速、设备数限制，以及拦截、直连和代理规则。用户或规则变化后自动生效，用户失效时立即断开其连接。
 
 ## 支持的面板
 
 | 面板 | `type` | 说明 |
 |---|---|---|
-| [GoBoard](https://github.com/vaxilu/GoBoard) | `goboard` | 另外支持节点限速、拦截记录、服务器负载 |
+| [GoBoard](https://github.com/vaxilu/GoBoard) | `goboard` | 另外支持代理规则、节点限速、拦截记录、服务器负载 |
 | [Xboard](https://github.com/cedar2025/Xboard) | `xboard` | 另外支持服务器负载 |
 | [v2board](https://github.com/wyx2685/v2board) | `v2board` | wyx2685 的修改版，只支持其中 `v2node` 类型的节点 |
 
@@ -34,9 +34,19 @@
 
 以下功能尚未实现：
 
-- 路由规则中的代理、指定出站和 DNS，以及 Xboard 的自定义出站与路由。节点启动时会在日志中列出被忽略的规则；GoBoard 配置中的 `routes_url` 与 `dns_config_url` 不起作用。
+- 路由规则中的指定 DNS，Xboard 与 v2board 的代理和指定出站，以及 Xboard 的自定义出站与路由。
 - 自动申请证书和自签证书。
 - 跨节点的设备数限制，设备数在每个节点上单独计算。
+
+不支持的规则会被忽略，节点启动时在日志中列出。
+
+### 代理规则
+
+GoBoard 的代理规则把匹配的访问转发到指定的出站。GoBoard 的版本过低时代理规则不生效，日志中会提示更新。
+
+- 出站支持 SOCKS5、HTTP、Shadowsocks、Trojan、VMess、VLESS 和 Hysteria 2。xray-core 不支持 AnyTLS 和跳过证书验证，使用这类出站的规则会被忽略。
+- 经 HTTP 出站不能转发 UDP。
+- 代理规则不能用于访问服务器本机和内网地址。
 
 ## 安装
 

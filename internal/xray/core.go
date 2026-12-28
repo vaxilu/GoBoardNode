@@ -48,6 +48,15 @@ func New(node panel.Node, cert Certificate) (*Core, error) {
 	c.dispatcher = c.instance.GetFeature(routing.DispatcherType()).(*Dispatcher)
 	c.dispatcher.limiter = newLimiter(node.SpeedLimit)
 	om := c.instance.GetFeature(outbound.ManagerType()).(outbound.Manager)
+	if len(node.Routes) > 0 {
+		out, err := newRouteOutbound(c.instance, om, node.Routes)
+		if err != nil {
+			return nil, err
+		}
+		if err := om.AddHandler(context.Background(), out); err != nil {
+			return nil, err
+		}
+	}
 	added := map[int64]bool{}
 	for _, r := range node.AuditRules {
 		if added[r.ID] {

@@ -88,6 +88,9 @@ func (c *Client) Post(ctx context.Context, path string, v any) error {
 	return resp.Body.Close()
 }
 
+// ErrNotFound 表示面板没有该接口。
+var ErrNotFound = errors.New("面板没有该接口")
+
 type statusError struct {
 	code    int
 	message string // 面板返回的说明，可能为空
@@ -102,6 +105,10 @@ func (e statusError) Error() string {
 		text += "，请检查 webapi_key 与 nodes，以及节点是否已启用"
 	}
 	return text
+}
+
+func (e statusError) Is(target error) bool {
+	return target == ErrNotFound && e.code == http.StatusNotFound
 }
 
 // rejected 表示请求在处理之前就被面板或反向代理拒绝。

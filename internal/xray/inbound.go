@@ -66,7 +66,7 @@ func (b *inboundBuilder) config(users []panel.User) (*core.InboundHandlerConfig,
 		StreamSettings: streamConfig,
 		// 识别出的域名只用于匹配规则，仍然连接客户端指定的地址
 		SniffingSettings: &proxyman.SniffingConfig{
-			Enabled: len(b.node.AuditRules)+len(b.node.WhiteList) > 0, RouteOnly: true, DestinationOverride: []string{"http", "tls", "quic"},
+			Enabled: len(b.node.AuditRules)+len(b.node.WhiteList)+len(b.node.Routes) > 0, RouteOnly: true, DestinationOverride: []string{"http", "tls", "quic"},
 		},
 	}
 	if b.node.Listen != "" {

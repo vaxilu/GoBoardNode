@@ -22,7 +22,9 @@ type Node struct {
 	Hysteria    HysteriaSettings
 
 	AuditRules []AuditRule
-	WhiteList  []string // 直连规则，优先于拦截
+	WhiteList  []string // 不受拦截的规则
+	// Routes 决定没有被拦截的连接从哪里访问，先匹配的生效，都不匹配时直连。没有使用代理时为空
+	Routes []Route
 
 	// Ignored 是面板中设置了、但节点不支持的功能，只用于提示
 	Ignored []string
@@ -34,6 +36,32 @@ type Node struct {
 type AuditRule struct {
 	ID   int64
 	Rule string
+}
+
+// Route 是一条路由规则，满足任意一个匹配条件即可。写法与 AuditRule 相同，另外 * 匹配全部地址。
+type Route struct {
+	Rules    []string
+	Outbound *Outbound // 为 nil 时直连
+}
+
+// Outbound 是访问目标时经过的代理服务器。
+type Outbound struct {
+	Protocol Protocol
+	Server   string
+	Port     int
+	Username string // 只用于 SOCKS5 和 HTTP
+	Password string // VMess、VLESS 为 UUID
+	Cipher   string
+	Flow     string
+
+	Transport Transport // 只使用 Type、Path 和 ServiceName
+	Security  SecurityType
+	SNI       string // 为空时使用 Server
+	// Reality 的公钥与 Short ID
+	PublicKey string
+	ShortID   string
+	// ObfsPassword 是 Hysteria 2 的混淆密码，为空时不混淆
+	ObfsPassword string
 }
 
 type Protocol string

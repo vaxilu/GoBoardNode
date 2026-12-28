@@ -107,6 +107,12 @@ func (p *Panel) Pull(ctx context.Context) (panel.State, error) {
 		return panel.State{}, err
 	}
 	node.SpeedLimit, node.WhiteList = reply.Basic.SpeedLimit, whiteList
+	switch err := p.pullRoutes(ctx, &node); {
+	case errors.Is(err, webapi.ErrNotFound):
+		node.Ignored = append(node.Ignored, "代理规则（需要更新 GoBoard）")
+	case err != nil:
+		return panel.State{}, err
+	}
 	for _, r := range rules {
 		node.AuditRules = append(node.AuditRules, panel.AuditRule{ID: r.ID, Rule: r.Rule})
 	}
